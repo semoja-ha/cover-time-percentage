@@ -1,0 +1,73 @@
+{
+  "title": "Time-based shutter",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a shutter",
+        "description": "Choose the Tuya cover. Calibrate it afterwards from its card.",
+        "data": {
+          "name": "Name",
+          "cover": "Tuya cover",
+          "sensor_abajo": "Bottom sensor (optional)"
+        },
+        "data_description": {
+          "name": "Use a different name from the one in Smart Life so Alexa doesn't mix them up.",
+          "sensor_abajo": "Contact sensor that closes when the shutter touches the bottom. Without it, only time is used."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "That shutter is already added."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "description": "The card's calibration sets these times. Change them by hand only for fine tuning.",
+        "data": {
+          "sensor_abajo": "Bottom sensor (optional)",
+          "recalibrar_cada": "Re-zero automatically after several moves",
+          "segundos_lamas": "Slats opening",
+          "segundos_subida": "Going up, from lift-off",
+          "segundos_bajada": "Going down, until touching",
+          "curva": "Speed curve",
+          "anticipo_parada": "Stop lead time",
+          "retraso_pared": "Wall switch delay"
+        },
+        "data_description": {
+          "recalibrar_cada": "After this many moves without reaching an end, it goes to the top or bottom first. 0 turns it off."
+        }
+      }
+    }
+  },
+  "services": {
+    "calibrar": {
+      "name": "Calibrate",
+      "description": "Calibration steps. Used by the card.",
+      "fields": {
+        "accion": { "name": "Action", "description": "What to do." },
+        "paso": { "name": "Step", "description": "Step being shown, so that another one isn't marked by mistake." },
+        "total_cm": { "name": "Total height", "description": "Centimetres when fully open." },
+        "abierto_cm": { "name": "Open now", "description": "Centimetres open right now." }
+      }
+    }
+  },
+  "exceptions": {
+    "calibrando": { "message": "Calibration in progress: finish or cancel it first" },
+    "sin_calibrar": { "message": "Calibrate the shutter first, from its card" },
+    "posicion_desconocida": { "message": "Unknown position: move the shutter fully up or down once" },
+    "no_compatible": { "message": "This shutter is not compatible" },
+    "espera_parada": { "message": "Wait for the shutter to stop" },
+    "no_calibrando": { "message": "No calibration in progress" },
+    "faltan_pasos": { "message": "There are steps left to do" },
+    "no_toca_mover": { "message": "The shutter can't be moved at this step" },
+    "nada_que_marcar": { "message": "There is nothing to mark right now" },
+    "sin_arranque": { "message": "The switch hasn't reported the movement yet" },
+    "abierto_mayor": { "message": "The open height must be smaller than the total height" },
+    "lejos_mitad": { "message": "It didn't stop near the middle: skip this step or start again" },
+    "medidas_raras": { "message": "Those measurements don't match the travel: check them" },
+    "no_coinciden": { "message": "The two presses didn't match: try again" },
+    "no_saltable": { "message": "This step can't be skipped" }
+  }
+}

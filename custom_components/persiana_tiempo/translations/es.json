@@ -1,0 +1,73 @@
+{
+  "title": "Persiana por tiempo",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Añadir una persiana",
+        "description": "Elige la persiana de Tuya. Después se calibra desde su tarjeta.",
+        "data": {
+          "name": "Nombre",
+          "cover": "Persiana de Tuya",
+          "sensor_abajo": "Sensor de abajo (opcional)"
+        },
+        "data_description": {
+          "name": "Usa un nombre distinto al de SmartLife para que Alexa no las confunda.",
+          "sensor_abajo": "Sensor de contacto que se cierra cuando la persiana toca abajo. Sin él funciona solo por tiempo."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Esa persiana ya está añadida."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ajustes",
+        "description": "Los tiempos los pone la calibración de la tarjeta. Cámbialos a mano solo para afinar.",
+        "data": {
+          "sensor_abajo": "Sensor de abajo (opcional)",
+          "recalibrar_cada": "Recalibrar sola tras varios movimientos",
+          "segundos_lamas": "Separar las lamas",
+          "segundos_subida": "Subir, desde que despega",
+          "segundos_bajada": "Bajar, hasta que toca",
+          "curva": "Curva de velocidad",
+          "anticipo_parada": "Anticipo al parar",
+          "retraso_pared": "Retraso del interruptor de pared"
+        },
+        "data_description": {
+          "recalibrar_cada": "Tras estos movimientos sin llegar a un extremo, pasa primero por arriba o por abajo. 0 lo desactiva."
+        }
+      }
+    }
+  },
+  "services": {
+    "calibrar": {
+      "name": "Calibrar",
+      "description": "Pasos de la calibración. Lo usa la tarjeta.",
+      "fields": {
+        "accion": { "name": "Acción", "description": "Qué hacer." },
+        "paso": { "name": "Paso", "description": "Paso que se está viendo, para no marcar otro por error." },
+        "total_cm": { "name": "Altura total", "description": "Centímetros con la persiana abierta del todo." },
+        "abierto_cm": { "name": "Abierto ahora", "description": "Centímetros abiertos en este momento." }
+      }
+    }
+  },
+  "exceptions": {
+    "calibrando": { "message": "Se está calibrando: termina o cancela primero" },
+    "sin_calibrar": { "message": "Calibra la persiana primero, desde su tarjeta" },
+    "posicion_desconocida": { "message": "Posición desconocida: sube o baja la persiana del todo una vez" },
+    "no_compatible": { "message": "Esta persiana no es compatible" },
+    "espera_parada": { "message": "Espera a que la persiana se pare" },
+    "no_calibrando": { "message": "No se está calibrando" },
+    "faltan_pasos": { "message": "Aún faltan pasos" },
+    "no_toca_mover": { "message": "Ahora no toca mover la persiana" },
+    "nada_que_marcar": { "message": "Ahora no hay nada que marcar" },
+    "sin_arranque": { "message": "Todavía no ha llegado el aviso del interruptor" },
+    "abierto_mayor": { "message": "Lo abierto tiene que ser menor que el total" },
+    "lejos_mitad": { "message": "No se ha parado cerca de la mitad: salta este paso o repite" },
+    "medidas_raras": { "message": "Esas medidas no cuadran con el recorrido: revísalas" },
+    "no_coinciden": { "message": "No han coincidido: repítelo" },
+    "no_saltable": { "message": "Este paso no se puede saltar" }
+  }
+}
