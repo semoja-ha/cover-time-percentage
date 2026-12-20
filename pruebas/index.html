@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Pruebas persiana por tiempo</title>
+<style>
+  body { --primary-text-color:#e1e1e1; --secondary-text-color:#9b9b9b; --divider-color:#444;
+    --primary-color:#4a90c2; background:#111; color:#e1e1e1; font:15px sans-serif; padding:16px; margin:0; }
+  .t { display:flex; flex-wrap:wrap; gap:16px; }
+  persiana-tiempo-card { width:340px; }
+  ha-card { display:block; background:#1c1c1c; border-radius:12px; }
+  pre { white-space:pre-wrap; }
+</style>
+<div class="t" id="t"></div>
+<pre id="r">Cargando Python…</pre>
+<script>customElements.define("ha-card", class extends HTMLElement {});</script>
+<script src="/custom_components/persiana_tiempo/www/persiana-tiempo-card.js"></script>
+<script>
+  window.llamadas = [];
+  const cal = (paso, mas = {}) => ({ paso, error: null, en_marcha: true, parada: false, corte_justo: false, sensor: false, datos: {}, ...mas });
+  const datos = { segundos_lamas: 3.1, segundos_subida: 13.9, segundos_bajada: 14.7, curva: 0.35 };
+  window.casos = {
+    normal: { calibrada: true, altura: 0.55, current_position: 55, fase: "parada" },
+    nueva: { calibrada: false, altura: null, current_position: null, fase: "sin calibrar" },
+    despegar: { calibracion: cal("despegar"), fase: "calibrando" },
+    medir: { calibracion: cal("medir", { parada: true, datos }), fase: "calibrando" },
+    pared: { calibracion: cal("pared", { datos }), fase: "calibrando" },
+    fin: { calibracion: cal("fin", { datos, corte_justo: true }), fase: "calibrando" },
+    error: { calibracion: cal("error", { error: "corte" }), fase: "calibrando" },
+  };
+  window.tarjetas = {};
+  window.pon = (n, a) => {
+    tarjetas[n].hass = {
+      user: { is_admin: true },
+      locale: { language: new URLSearchParams(location.search).get("idioma") || "es" },
+      states: { "cover.p": { state: "open", attributes: { friendly_name: "Persiana " + n, ...a } } },
+      callService: async (...x) => { window.llamadas.push(x); },
+    };
+  };
+  for (const n in casos) {
+    const c = (tarjetas[n] = document.createElement("persiana-tiempo-card"));
+    c.setConfig({ type: "custom:persiana-tiempo-card", entity: "cover.p" });
+    document.getElementById("t").append(c);
+    pon(n, casos[n]);
+  }
+</script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+<script>
+  (async () => {
+    const r = document.getElementById("r");
+    try {
+      const py = await loadPyodide();
+      const lee = async (u) => (await fetch(u)).text();
+      const b = "/custom_components/persiana_tiempo/";
+      py.FS.mkdir("/pt");
+      for (const f of ["const.py", "modelo.py", "calibracion.py", "cover.py"]) py.FS.writeFile("/pt/" + f, await lee(b + f));
+      for (const f of ["__init__.py", "config_flow.py"]) {
+        py.globals.set("txt", await lee(b + f));
+        await py.runPythonAsync(`compile(txt, '${f}', 'exec')`);
+      }
+      JSON.parse(await lee(b + "manifest.json"));
+      // Las dos traducciones tienen los mismos textos, y todos los errores el suyo.
+      const claves = (o, p = "") => Object.entries(o).flatMap(([k, v]) => typeof v === "object" ? claves(v, p + k + ".") : [p + k]);
+      const [es, en] = await Promise.all(["es", "en"].map(async (i) => JSON.parse(await lee(`${b}translations/${i}.json`))));
+      if (claves(es).sort().join() !== claves(en).sort().join()) throw "es.json y en.json no tienen los mismos textos";
+      const codigo = (await lee(b + "cover.py")) + (await lee(b + "calibracion.py"));
+      for (const [, k] of codigo.matchAll(/(?:_fallo|raise Error)\("([^"]+)"\)/g)) if (!es.exceptions[k]) throw "falta el texto de " + k;
+      await py.runPythonAsync("import sys; sys.path.insert(0, '/')");
+      await py.runPythonAsync(await lee("/pruebas/prueba.py"));
+      await py.runPythonAsync("await todo()");
+      r.textContent = py.runPython("'\\n'.join(salida)") + "\nFIN";
+    } catch (e) {
+      r.textContent = "ERROR " + e;
+    }
+  })();
+</script>
+</html>
