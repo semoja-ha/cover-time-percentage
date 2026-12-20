@@ -1,0 +1,14 @@
+{
+  "domain": "persiana_tiempo",
+  "name": "Persiana por tiempo",
+  "after_dependencies": ["tuya"],
+  "codeowners": ["@semoja-ha"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://github.com/semoja-ha/persiana-tiempo",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/semoja-ha/persiana-tiempo/issues",
+  "requirements": [],
+  "version": "0.1.3"
+}
