@@ -1,9 +1,12 @@
 """Constantes."""
 
 DOMAIN = "persiana_tiempo"
-VERSION = "0.1.3"
+VERSION = "0.2.0"
 
 CONF_COVER = "cover"
+CONF_TIPO = "tipo"
+TOLDO = "toldo"
+PERSIANA = "persiana"
 CONF_SENSOR = "sensor_abajo"
 CONF_LAMAS = "segundos_lamas"
 CONF_SUBIDA = "segundos_subida"

@@ -17,12 +17,15 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
     EntitySelector,
     EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
 )
 
@@ -37,8 +40,11 @@ from .const import (
     CONF_RETRASO,
     CONF_SENSOR,
     CONF_SUBIDA,
+    CONF_TIPO,
     DOMAIN,
+    PERSIANA,
     RETRASO,
+    TOLDO,
 )
 
 SENSOR = EntitySelector(EntitySelectorConfig(filter={"domain": "binary_sensor"}))
@@ -64,31 +70,44 @@ class Alta(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Nombre, persiana de Tuya y sensor opcional."""
+        """Nombre, persiana o toldo que manda las ordenes, y sensor opcional."""
+        errores: dict[str, str] = {}
         if user_input is not None:
-            await self.async_set_unique_id(user_input[CONF_COVER])
-            self._abort_if_unique_id_configured()
-            opciones = {}
-            if sensor := user_input.get(CONF_SENSOR):
-                opciones[CONF_SENSOR] = sensor
-            return self.async_create_entry(
-                title=user_input[CONF_NAME],
-                data={CONF_COVER: user_input[CONF_COVER]},
-                options=opciones,
-            )
+            registro = er.async_get(self.hass).async_get(user_input[CONF_COVER])
+            if registro and registro.platform == DOMAIN:
+                errores[CONF_COVER] = "propia"
+            else:
+                await self.async_set_unique_id(user_input[CONF_COVER])
+                self._abort_if_unique_id_configured()
+                opciones = {}
+                if sensor := user_input.get(CONF_SENSOR):
+                    opciones[CONF_SENSOR] = sensor
+                return self.async_create_entry(
+                    title=user_input[CONF_NAME],
+                    data={
+                        CONF_COVER: user_input[CONF_COVER],
+                        CONF_TIPO: user_input.get(CONF_TIPO, PERSIANA),
+                    },
+                    options=opciones,
+                )
+        esquema = vol.Schema(
+            {
+                vol.Required(CONF_NAME): TextSelector(),
+                vol.Required(CONF_TIPO, default=PERSIANA): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[PERSIANA, TOLDO], translation_key=CONF_TIPO
+                    )
+                ),
+                vol.Required(CONF_COVER): EntitySelector(
+                    EntitySelectorConfig(filter={"domain": "cover"})
+                ),
+                vol.Optional(CONF_SENSOR): SENSOR,
+            }
+        )
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME): TextSelector(),
-                    vol.Required(CONF_COVER): EntitySelector(
-                        EntitySelectorConfig(
-                            filter={"integration": "tuya", "domain": "cover"}
-                        )
-                    ),
-                    vol.Optional(CONF_SENSOR): SENSOR,
-                }
-            ),
+            data_schema=self.add_suggested_values_to_schema(esquema, user_input or {}),
+            errors=errores,
         )
 
     @staticmethod
@@ -115,14 +134,16 @@ class Opciones(OptionsFlowWithReload):
             vol.Required(CONF_RECALIBRAR, default=0): _numero(0, 20, 1, "mov."),
         }
         if CONF_SUBIDA in actuales:
+            toldo = self.config_entry.data.get(CONF_TIPO) == TOLDO
+            campos[vol.Required(CONF_LAMAS)] = _numero(0.1, 20, 0.1)
             campos |= {
-                vol.Required(CONF_LAMAS): _numero(0.1, 20, 0.1),
                 vol.Required(CONF_SUBIDA): _numero(3, 120, 0.1),
                 vol.Required(CONF_BAJADA): _numero(3, 120, 0.1),
                 vol.Required(CONF_CURVA): _numero(-0.5, 0.8, 0.01, ""),
                 vol.Required(CONF_ANTICIPO, default=ANTICIPO): _numero(0, 3, 0.1),
-                vol.Required(CONF_RETRASO, default=RETRASO): _numero(0, 6, 0.1),
             }
+            if not toldo:
+                campos[vol.Required(CONF_RETRASO, default=RETRASO)] = _numero(0, 6, 0.1)
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(

@@ -16,6 +16,9 @@ se pulsa cuando pasa lo que se pide:
   pared      marcar    a la vez que se pulsa en la pared  (se puede saltar)
   fin        guardar
   error
+
+Un toldo no tiene lamas ni metro: bajar, cerrar_1, subir, arriba, bajar_2,
+tocar (ya recogido del todo, o el sensor) y fin.
 """
 
 from __future__ import annotations
@@ -41,6 +44,14 @@ MARCAR = {
 # Al terminar estos pasos el motor ya esta en su tope: se manda parar.
 PARAR = ("cerrar_1", "arriba", "cerrar_2")
 SALTAR = {"mitad": "pared", "medir": "pared", "pared": "fin"}
+MOVER_TOLDO = {
+    "bajar": ("close", "cerrar_1"),
+    "subir": ("open", "arriba"),
+    "bajar_2": ("close", "tocar"),
+}
+MARCAR_TOLDO = {"cerrar_1": "subir", "arriba": "bajar_2", "tocar": "fin"}
+# Lo que se da a un toldo como "lamas": casi nada, solo para que el modelo sirva.
+LAMAS_TOLDO = 0.1
 
 
 class Error(Exception):
@@ -50,7 +61,10 @@ class Error(Exception):
 class Calibracion:
     """Va guardando las horas de cada paso."""
 
-    def __init__(self) -> None:
+    def __init__(self, toldo: bool = False) -> None:
+        self.toldo = toldo
+        self._mover = MOVER_TOLDO if toldo else MOVER
+        self._marcar = MARCAR_TOLDO if toldo else MARCAR
         self.paso = "bajar"
         self.error: str | None = None
         self.inicio: float | None = None  # Hora confirmada de arranque.
@@ -69,9 +83,9 @@ class Calibracion:
 
     def mover(self) -> str:
         """Devuelve la orden que hay que mandar y pasa de paso."""
-        if self.paso not in MOVER:
+        if self.paso not in self._mover:
             raise Error("no_toca_mover")
-        orden, self.paso = MOVER[self.paso]
+        orden, self.paso = self._mover[self.paso]
         self.inicio = None
         self.corte = None
         return orden
@@ -92,7 +106,7 @@ class Calibracion:
     def marcar(self, t: float, preciso: bool = False) -> bool:
         """Ha ocurrido lo que se esperaba. Devuelve si hay que parar el motor."""
         paso = self.paso
-        if paso not in MARCAR:
+        if paso not in self._marcar:
             raise Error("nada_que_marcar")
         if self.inicio is None:
             raise Error("sin_arranque")
@@ -102,16 +116,49 @@ class Calibracion:
             t = min(t, self.corte)
             self.corte_justo = self.corte_justo or paso != "cerrar_1"
         self.horas[paso] = t
-        if paso == "despegar":
+        if paso == ("arriba" if self.toldo else "despegar"):
             self.horas["inicio_subir"] = self.inicio
         if paso == "tocar":
             self.horas["inicio_bajar"] = self.inicio
-        self.paso = MARCAR[paso]
-        if paso == "cerrar_2":
+        self.paso = self._marcar[paso]
+        if paso == ("tocar" if self.toldo else "cerrar_2"):
             self._calcular()
         return paso in PARAR
 
+    def soltar(self, t: float) -> None:
+        """Toldo con sensor: al salir, el sensor de recogido se suelta.
+
+        Lo que tarda desde la orden hace de "lamas": el toldo ya se mueve, pero
+        el sensor aun no lo nota. Al recoger pasa igual, tras tocar.
+        """
+        if self.toldo and self.paso == "arriba" and self.inicio is not None:
+            self.horas.setdefault("suelta", t)
+
+    def _calcular_toldo(self) -> None:
+        h = self.horas
+        lamas = LAMAS_TOLDO
+        if "suelta" in h:
+            lamas = max(LAMAS_TOLDO, h["suelta"] - h["inicio_subir"])
+        subida = h["arriba"] - h["inicio_subir"] - lamas
+        bajada = h["tocar"] - h["inicio_bajar"]
+        if not (3 <= subida <= 120 and 3 <= bajada <= 120):
+            self.fallar("recorrido")
+        elif not 0.6 <= bajada / subida <= 1.7:
+            self.fallar("distintos")
+        elif lamas > 20:
+            self.fallar("recorrido")
+        else:
+            self.datos = {
+                "segundos_lamas": round(lamas, 2),
+                "segundos_subida": round(subida, 2),
+                "segundos_bajada": round(bajada, 2),
+                "curva": 0.0,
+            }
+
     def _calcular(self) -> None:
+        if self.toldo:
+            self._calcular_toldo()
+            return
         h = self.horas
         lamas_sube = h["despegar"] - h["inicio_subir"]
         lamas_baja = h["cerrar_2"] - h["tocar"]

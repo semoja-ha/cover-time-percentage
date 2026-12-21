@@ -10,5 +10,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/semoja-ha/cover-time-percentage/issues",
   "requirements": [],
-  "version": "0.1.3"
+  "version": "0.2.0"
 }

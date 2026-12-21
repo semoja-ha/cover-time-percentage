@@ -1,4 +1,9 @@
-"""Persiana con porcentaje calculado por tiempo, con o sin sensor de abajo."""
+"""Persiana o toldo con porcentaje calculado por tiempo, con o sin sensor de abajo.
+
+Con una persiana de Tuya, cada movimiento lo confirma el interruptor. Con
+cualquier otra (por ejemplo, una de plantilla que manda ordenes por radio)
+nadie confirma nada: se da por hecho que obedece al mandar la orden.
+"""
 
 from __future__ import annotations
 
@@ -44,8 +49,10 @@ from .const import (
     CONF_RETRASO,
     CONF_SENSOR,
     CONF_SUBIDA,
+    CONF_TIPO,
     DOMAIN,
     RETRASO,
+    TOLDO,
 )
 from .modelo import BAJAR, SUBIR, Modelo, altura, recorrido
 
@@ -70,6 +77,13 @@ MARGEN_CORTE = 1.0
 PARADA_MINIMA = 1.5
 # Un paso de la calibracion no puede durar mas.
 ESPERA_CALIBRAR = 180.0
+# Sin confirmacion: dos ordenes iguales tan seguidas son la misma.
+ECO_PROPIO = 1.0
+# Sin confirmacion: margen tras el recorrido completo en que aun puede moverse.
+MARGEN_MARCHA = 5.0
+# Sin confirmacion y con sensor: si al salir no se suelta en este tiempo (o en
+# lo de las lamas mas 3 s, si es mas), la orden de radio no ha llegado.
+ESPERA_SUELTA = 4.0
 
 ORDENES = {"open_cover": "open", "close_cover": "close", "stop_cover": "stop"}
 SERVICIOS = {orden: servicio for servicio, orden in ORDENES.items()}
@@ -129,7 +143,22 @@ class Persiana(CoverEntity, RestoreEntity):
         self._attr_unique_id = entry.entry_id
         self._attr_name = entry.title
         self._cover: str = entry.data[CONF_COVER]
+        self._toldo = entry.data.get(CONF_TIPO) == TOLDO
+        if self._toldo:
+            # Un toldo no tiene lamas: sin rendijas.
+            self._attr_device_class = CoverDeviceClass.AWNING
+            self._attr_supported_features = (
+                CoverEntityFeature.OPEN
+                | CoverEntityFeature.CLOSE
+                | CoverEntityFeature.STOP
+                | CoverEntityFeature.SET_POSITION
+            )
         self._tuya_id: str | None = None
+        # Sin Tuya nadie confirma: hasta esta hora puede seguir moviendose.
+        self._marcha_hasta = 0.0
+        # Sin Tuya: ordenes repetidas porque el sensor dice que no llegaron.
+        self._reintentos = 0
+        self._quitar_soltar: Any = None
         self._codigo = "control"
         self._hora_orden = 0.0
         self._ultima_orden: str | None = None
@@ -187,7 +216,12 @@ class Persiana(CoverEntity, RestoreEntity):
     def current_cover_tilt_position(self) -> int | None:
         """Lamas: 0 juntas, 100 separadas."""
         z = self._z()
-        return None if z is None else round(min(z + 1, 1) * 100)
+        return None if z is None or self._toldo else round(min(z + 1, 1) * 100)
+
+    @property
+    def _radio(self) -> bool:
+        """Nadie confirma los movimientos (no es una persiana de Tuya)."""
+        return self._tuya_id is None
 
     @property
     def is_closed(self) -> bool | None:
@@ -217,6 +251,17 @@ class Persiana(CoverEntity, RestoreEntity):
             fase = "poniéndose a cero"
         elif z is None:
             fase = "posición desconocida"
+        elif self._toldo:
+            if self._m.dir == SUBIR:
+                fase = "saliendo"
+            elif self._m.dir == BAJAR:
+                fase = "recogiéndose"
+            elif z <= 0:
+                fase = "recogido"
+            elif z >= 1:
+                fase = "fuera del todo"
+            else:
+                fase = "parado"
         elif self._m.dir == SUBIR:
             fase = "separando lamas" if z < 0 else "subiendo"
         elif self._m.dir == BAJAR:
@@ -244,6 +289,8 @@ class Persiana(CoverEntity, RestoreEntity):
             else None,
             "ultimo_aviso": self._ultimo_aviso,
             "sensor_abajo": self._sensor,
+            "tipo": TOLDO if self._toldo else "persiana",
+            "confirma": not self._radio,
         }
 
     # --- Arranque ---
@@ -258,7 +305,10 @@ class Persiana(CoverEntity, RestoreEntity):
             r"tuya\.(.+?)(control(?:_\d)?)", registro.unique_id
         )
         if not partes:
-            _LOGGER.error("%s is not a compatible Tuya cover", self._cover)
+            _LOGGER.info(
+                "%s is not a Tuya cover: its movements will not be confirmed",
+                self._cover,
+            )
         else:
             self._tuya_id, self._codigo = partes.groups()
             self.async_on_remove(
@@ -307,6 +357,7 @@ class Persiana(CoverEntity, RestoreEntity):
             "_quitar_espera",
             "_quitar_refresco",
             "_quitar_paso",
+            "_quitar_soltar",
         ):
             self._cancelar(nombre)
 
@@ -331,9 +382,16 @@ class Persiana(CoverEntity, RestoreEntity):
         ids = (datos.get("service_data") or {}).get("entity_id") or []
         if isinstance(ids, str):
             ids = [ids]
-        if self._cover in ids:
-            self._orden_ha = ORDENES[datos["service"]]
-            self._hora_ha = time.time()
+        if self._cover not in ids:
+            return
+        orden = ORDENES[datos["service"]]
+        ahora = time.time()
+        if not self._radio:
+            self._orden_ha = orden
+            self._hora_ha = ahora
+        elif not (orden == self._ultima_orden and ahora - self._hora_orden < ECO_PROPIO):
+            # Sin confirmacion, la orden de otro (una automatizacion) es el aviso.
+            self._aviso(orden, ahora, ahora, propia=False, de_ha=True, creible=True)
 
     @callback
     def _aviso_tuya(
@@ -361,6 +419,33 @@ class Persiana(CoverEntity, RestoreEntity):
             and orden == self._orden_ha
             and ahora - self._hora_ha < RESPUESTA_PROPIA
         )
+        self._aviso(orden, aviso, hora, propia=propia, de_ha=de_ha, creible=creible)
+
+    @callback
+    def _aviso(
+        self,
+        orden: str,
+        aviso: float,
+        hora: float | None,
+        *,
+        propia: bool,
+        de_ha: bool,
+        creible: bool,
+    ) -> None:
+        """Se sabe que el motor arranca o para (por Tuya, o sin confirmar)."""
+        ahora = time.time()
+        if self._radio:
+            entero = max(self._m.subida, self._m.bajada) if self._calibrada else 120.0
+            self._marcha_hasta = (
+                0.0 if orden == "stop" else ahora + entero + MARGEN_MARCHA
+            )
+            self._cancelar("_quitar_soltar")
+            if orden == "open" and not self._cal and self._estado_sensor() == STATE_OFF:
+                # Si el sensor no se suelta, la orden no ha llegado.
+                # Hasta soltarse tarda lo de las "lamas", mas un margen.
+                self._quitar_soltar = async_call_later(
+                    self.hass, max(ESPERA_SUELTA, self._m.lamas + 3.0), self._sin_soltar
+                )
         # Desde la pared el interruptor avisa tarde; desde Home Assistant, no.
         t = aviso if propia or de_ha else aviso - self._retraso
         self._ultimo_aviso = (
@@ -431,6 +516,9 @@ class Persiana(CoverEntity, RestoreEntity):
         ahora = time.time()
         toca = viejo.state == STATE_ON and nuevo.state == STATE_OFF
         suelta = viejo.state == STATE_OFF and nuevo.state == STATE_ON
+        if toca or suelta:
+            self._reintentos = 0
+            self._cancelar("_quitar_soltar")
         if self._cal:
             paso = self._cal.paso
             if self._cal.inicio is not None and (
@@ -438,6 +526,8 @@ class Persiana(CoverEntity, RestoreEntity):
             ):
                 self._cal.marcar(ahora, preciso=True)
                 self.async_write_ha_state()
+            elif suelta:
+                self._cal.soltar(ahora)  # Solo cuenta en un toldo, saliendo.
             return
         if toca:
             self._m.sensor_abajo(ahora)
@@ -492,14 +582,58 @@ class Persiana(CoverEntity, RestoreEntity):
         holgura = HOLGURA if self._pendiente is None else HOLGURA_RECALIBRAR
         if not self._m.provisional and self._m.sobra(ahora) >= holgura:
             # El motor para solo en los extremos.
+            bajaba = self._m.dir == BAJAR
             self._m.parar(ahora)
             self._movimientos = 0
             self._destino = None
+            if bajaba and self._no_llego_abajo():
+                self._pendiente = None
+                self._cancelar("_quitar_refresco")
+                self.async_write_ha_state()
+                return
             if self._pendiente is not None:
                 self._seguir_pendiente()
             self._actualizar()
             return
         self.async_write_ha_state()
+
+    def _estado_sensor(self) -> str | None:
+        estado = self._sensor and self.hass.states.get(self._sensor)
+        return estado.state if estado else None
+
+    @callback
+    def _no_llego_abajo(self) -> bool:
+        """Sin confirmacion: ya deberia tocar abajo, pero el sensor dice que no.
+
+        La orden de bajar o recoger se ha perdido: se repite una vez.
+        """
+        if not self._radio or self._cal or self._estado_sensor() != STATE_ON:
+            return False
+        self._m.olvidar()
+        if self._reintentos < 1:
+            self._reintentos += 1
+            _LOGGER.warning("%s: not at the bottom yet, closing again", self.name)
+            self.hass.async_create_task(self._mover(BAJAR))
+        else:
+            _LOGGER.warning("%s: does not reach the bottom", self.name)
+        return True
+
+    async def _sin_soltar(self, _: datetime) -> None:
+        """Sin confirmacion: mandada a subir, el sensor de abajo no se suelta."""
+        self._quitar_soltar = None
+        if self._m.dir != SUBIR or self._estado_sensor() != STATE_OFF:
+            return
+        destino = self._destino
+        self._m.fijar(-1.0)  # Sigue abajo: la orden no ha llegado.
+        if self._reintentos < 1:
+            self._reintentos += 1
+            _LOGGER.warning("%s: did not start, opening again", self.name)
+            await self._mover(SUBIR, destino)
+            return
+        _LOGGER.warning("%s: does not start moving", self.name)
+        self._destino = None
+        self._pendiente = None
+        self._actualizar()
 
     async def _parada_destino(self, _: datetime) -> None:
         self._quitar_parada = None
@@ -524,7 +658,7 @@ class Persiana(CoverEntity, RestoreEntity):
 
     async def _orden(self, servicio: str) -> None:
         self._hora_orden = time.time()
-        self._ultima_orden = ORDENES[servicio]
+        self._ultima_orden = orden = ORDENES[servicio]
         await self.hass.services.async_call(
             "cover",
             servicio,
@@ -532,6 +666,16 @@ class Persiana(CoverEntity, RestoreEntity):
             blocking=True,
             context=self._context,
         )
+        if self._radio:
+            # Nadie lo va a confirmar: se da por hecho desde que se mando.
+            t = self._hora_orden
+            self._aviso(orden, t, t, propia=True, de_ha=False, creible=True)
+
+    async def _parar_si_se_mueve(self) -> None:
+        """Parada de seguridad. Sin confirmacion, solo si puede estar en marcha:
+        en algunos motores de radio, parar estando quieto lo lleva a otra posicion."""
+        if not self._radio or time.time() < self._marcha_hasta:
+            await self._orden("stop_cover")
 
     async def _mover(self, direccion: int, destino: float | None = None) -> None:
         self._cancelar("_quitar_paso")
@@ -555,6 +699,7 @@ class Persiana(CoverEntity, RestoreEntity):
     def _comprobar(self) -> None:
         if self._cal:
             raise _fallo("calibrando")
+        self._reintentos = 0  # Orden nueva de alguien: vuelve a poder repetir.
 
     async def _ir_a(self, destino: float) -> None:
         if not self._calibrada:
@@ -650,15 +795,13 @@ class Persiana(CoverEntity, RestoreEntity):
     ) -> None:
         """Un paso del asistente."""
         if accion == "empezar":
-            if not self._tuya_id:
-                raise _fallo("no_compatible")
             if self._m.dir:
                 raise _fallo("espera_parada")
             self._limpiar()
             self._destino = None
             self._pendiente = None
             self._m.olvidar()
-            self._cal = Calibracion()
+            self._cal = Calibracion(toldo=self._toldo)
             self.async_write_ha_state()
             return
         cal = self._cal
@@ -674,14 +817,19 @@ class Persiana(CoverEntity, RestoreEntity):
         try:
             if accion == "mover":
                 await self._orden(SERVICIOS[cal.mover()])
-                self._quitar_espera = async_call_later(
-                    self.hass, ESPERA_CONFIRMACION, self._calibrar_sin_aviso
-                )
+                if not self._radio:
+                    self._quitar_espera = async_call_later(
+                        self.hass, ESPERA_CONFIRMACION, self._calibrar_sin_aviso
+                    )
             elif accion == "marcar" and cal.paso == "pared":
                 cal.pulsar_pared(ahora)
                 await self._tras_pared()
             elif accion == "marcar":
-                if cal.marcar(ahora) or cal.paso == "error":
+                parar = cal.marcar(ahora)
+                if cal.paso == "error":
+                    await self._parar_si_se_mueve()
+                elif parar and not self._radio:
+                    # Sin Tuya no se corta el rele: el motor ya para solo en su tope.
                     await self._orden("stop_cover")
             elif accion == "medidas":
                 cal.medidas(total_cm or 0, abierto_cm or 0)
@@ -690,12 +838,15 @@ class Persiana(CoverEntity, RestoreEntity):
                 cal.saltar()
                 if en_marcha:
                     self._cancelar("_quitar_parada")
-                    await self._orden("stop_cover")
+                    await self._parar_si_se_mueve()
             elif accion == "guardar":
                 await self._guardar_calibracion()
                 return
         except Error as e:
             raise _fallo(str(e)) from e
+        if self._radio and cal.paso == "pared":
+            # Sin avisos no se puede medir el retraso de la pared.
+            cal.saltar()
         self._vigilar_paso()
         self.async_write_ha_state()
 
@@ -724,7 +875,7 @@ class Persiana(CoverEntity, RestoreEntity):
             self.hass.async_create_task(self._tras_pared())
         else:
             cal.fallar("ajena")
-            self.hass.async_create_task(self._orden("stop_cover"))
+            self.hass.async_create_task(self._parar_si_se_mueve())
         self._vigilar_paso()
         self.async_write_ha_state()
 
@@ -754,7 +905,7 @@ class Persiana(CoverEntity, RestoreEntity):
     async def _fallo_calibracion(self, motivo: str) -> None:
         if self._cal:
             self._cal.fallar(motivo)
-            await self._orden("stop_cover")
+            await self._parar_si_se_mueve()
             self.async_write_ha_state()
 
     async def _cancelar_calibracion(self) -> None:
@@ -762,7 +913,7 @@ class Persiana(CoverEntity, RestoreEntity):
         self._limpiar()
         self._m.olvidar()  # Hasta que toque un extremo no se sabe donde esta.
         self.async_write_ha_state()
-        await self._orden("stop_cover")
+        await self._parar_si_se_mueve()
 
     async def _guardar_calibracion(self) -> None:
         if self._cal.paso != "fin":
