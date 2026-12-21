@@ -30,6 +30,8 @@ Da porcentaje (0–100 %) a las persianas con interruptor **Tuya / Smart Life** 
 
 ## Instalar
 
+[![Abre tu Home Assistant y este repositorio dentro de HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=semoja-ha&repository=cover-time-percentage&category=integration)
+
 **Con HACS (repositorio personalizado):** HACS → tres puntos → *Repositorios personalizados* → añade `https://github.com/semoja-ha/cover-time-percentage` como *Integración* → instala **Persiana por tiempo** → reinicia Home Assistant.
 
 **A mano:** copia `custom_components/persiana_tiempo` dentro de `/config/custom_components/` y reinicia Home Assistant.

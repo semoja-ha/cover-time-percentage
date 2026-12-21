@@ -34,6 +34,8 @@ There are good time-based cover integrations already, such as [ha-cover-time-bas
 
 ## Install
 
+[![Open your Home Assistant instance and open this repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=semoja-ha&repository=cover-time-percentage&category=integration)
+
 **With HACS (custom repository):** HACS → three dots → *Custom repositories* → add `https://github.com/semoja-ha/cover-time-percentage` as *Integration* → install **Persiana por tiempo** → restart Home Assistant.
 
 **By hand:** copy `custom_components/persiana_tiempo` into `/config/custom_components/` and restart Home Assistant.
