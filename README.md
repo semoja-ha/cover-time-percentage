@@ -4,7 +4,7 @@
 
 A Home Assistant custom integration that gives a **position (0–100 %)** to roller shutters driven by **Tuya / Smart Life curtain switches** that only know *open*, *close* and *stop*. It measures time, optionally uses a door sensor at the bottom, and ships with its own dashboard card with guided calibration.
 
-![The card with shutters at 25 % and 50 %, and a step of the guided calibration](images/card_en.png)
+![The card with shutters at 25 % and 50 %, and a step of the guided calibration](https://raw.githubusercontent.com/semoja-ha/cover-time-percentage/main/images/card_en.png)
 
 *Left and middle: the card with a shutter at 25 % and another at 50 %. The slider and the 25/50/75/100 % buttons send it to a position; Up, Stop, Down and Vent (slats just open) work as usual. Right: one step of the guided calibration.*
 
