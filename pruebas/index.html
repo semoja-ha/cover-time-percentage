@@ -27,6 +27,10 @@
     pared: { calibracion: cal("pared", { datos }), fase: "calibrando" },
     fin: { calibracion: cal("fin", { datos, corte_justo: true }), fase: "calibrando" },
     error: { calibracion: cal("error", { error: "corte" }), fase: "calibrando" },
+    toldo: { tipo: "toldo", calibrada: true, altura: 0.6, current_position: 60, fase: "parado", sensor_abajo: "binary_sensor.r" },
+    toldo_recogido: { tipo: "toldo", calibrada: true, altura: 0, current_position: 0, fase: "recogido" },
+    toldo_arriba: { tipo: "toldo", calibracion: cal("arriba"), fase: "calibrando" },
+    toldo_fin: { tipo: "toldo", calibracion: cal("fin", { datos: { ...datos, segundos_lamas: 0.1 } }), fase: "calibrando" },
   };
   window.tarjetas = {};
   window.pon = (n, a) => {
