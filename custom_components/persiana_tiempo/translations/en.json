@@ -3,21 +3,31 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add a shutter",
-        "description": "Choose the Tuya cover. Calibrate it afterwards from its card.",
+        "title": "Add a shutter or awning",
+        "description": "Choose the cover that sends the commands. Calibrate it afterwards from its card.",
         "data": {
           "name": "Name",
-          "cover": "Tuya cover",
-          "sensor_abajo": "Bottom sensor (optional)"
+          "tipo": "Type",
+          "cover": "Cover that sends the commands",
+          "sensor_abajo": "Bottom or retracted sensor (optional)"
         },
         "data_description": {
-          "name": "Use a different name from the one in Smart Life so Alexa doesn't mix them up.",
-          "sensor_abajo": "Contact sensor that closes when the shutter touches the bottom. Without it, only time is used."
+          "name": "Use a different name from the original one so Alexa doesn't mix them up.",
+          "cover": "A Tuya cover confirms every movement. Any other (for example a template cover with radio commands) is trusted to obey.",
+          "sensor_abajo": "Contact sensor that closes when the shutter touches the bottom, or when the awning is fully retracted. Without it, only time is used."
         }
       }
     },
+    "error": {
+      "propia": "Choose the original cover, not one made by this integration."
+    },
     "abort": {
-      "already_configured": "That shutter is already added."
+      "already_configured": "That cover is already added."
+    }
+  },
+  "selector": {
+    "tipo": {
+      "options": { "persiana": "Roller shutter", "toldo": "Awning" }
     }
   },
   "options": {
@@ -36,7 +46,8 @@
           "retraso_pared": "Wall switch delay"
         },
         "data_description": {
-          "recalibrar_cada": "After this many moves without reaching an end, it goes to the top or bottom first. 0 turns it off."
+          "recalibrar_cada": "After this many moves without reaching an end, it goes to the top or bottom first. 0 turns it off.",
+          "segundos_lamas": "For an awning: how long, from the start, until the retracted sensor releases."
         }
       }
     }

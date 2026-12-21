@@ -3,21 +3,31 @@
   "config": {
     "step": {
       "user": {
-        "title": "Añadir una persiana",
-        "description": "Elige la persiana de Tuya. Después se calibra desde su tarjeta.",
+        "title": "Añadir una persiana o un toldo",
+        "description": "Elige la persiana que manda las órdenes. Después se calibra desde su tarjeta.",
         "data": {
           "name": "Nombre",
-          "cover": "Persiana de Tuya",
-          "sensor_abajo": "Sensor de abajo (opcional)"
+          "tipo": "Tipo",
+          "cover": "Persiana que manda las órdenes",
+          "sensor_abajo": "Sensor de abajo o de recogido (opcional)"
         },
         "data_description": {
-          "name": "Usa un nombre distinto al de SmartLife para que Alexa no las confunda.",
-          "sensor_abajo": "Sensor de contacto que se cierra cuando la persiana toca abajo. Sin él funciona solo por tiempo."
+          "name": "Usa un nombre distinto al original para que Alexa no las confunda.",
+          "cover": "Una persiana de Tuya confirma cada movimiento. Con cualquier otra (por ejemplo, una de plantilla con órdenes por radio) se da por hecho que obedece.",
+          "sensor_abajo": "Sensor de contacto que se cierra cuando la persiana toca abajo o el toldo está recogido del todo. Sin él funciona solo por tiempo."
         }
       }
     },
+    "error": {
+      "propia": "Elige la persiana original, no una creada por esta integración."
+    },
     "abort": {
       "already_configured": "Esa persiana ya está añadida."
+    }
+  },
+  "selector": {
+    "tipo": {
+      "options": { "persiana": "Persiana", "toldo": "Toldo" }
     }
   },
   "options": {
@@ -36,7 +46,8 @@
           "retraso_pared": "Retraso del interruptor de pared"
         },
         "data_description": {
-          "recalibrar_cada": "Tras estos movimientos sin llegar a un extremo, pasa primero por arriba o por abajo. 0 lo desactiva."
+          "recalibrar_cada": "Tras estos movimientos sin llegar a un extremo, pasa primero por arriba o por abajo. 0 lo desactiva.",
+          "segundos_lamas": "En un toldo: lo que tarda, desde que arranca, en soltarse el sensor de recogido."
         }
       }
     }
