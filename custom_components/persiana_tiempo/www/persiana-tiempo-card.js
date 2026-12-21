@@ -24,6 +24,17 @@
     fin: { accion: "guardar" },
     error: {},
   };
+  // Un toldo no tiene lamas, metro ni pared.
+  const PASOS_TOLDO = {
+    bajar: { n: 1, accion: "mover" },
+    cerrar_1: { n: 1, accion: "marcar" },
+    subir: { n: 2, accion: "mover" },
+    arriba: { n: 2, accion: "marcar" },
+    bajar_2: { n: 3, accion: "mover" },
+    tocar: { n: 3, accion: "marcar", sensor: true },
+    fin: { accion: "guardar" },
+    error: {},
+  };
 
   const TEXTOS = {
     es: {
@@ -125,6 +136,38 @@
           "La subida y la bajada salen muy distintas. Alguna pulsación llegó tarde: repite.",
         lamas: "El tiempo de las lamas no cuadra al subir y al bajar. Repite con calma.",
       },
+      // Lo que cambia en un toldo.
+      toldo: {
+        dibujo: "Dibujo del toldo",
+        altura: "Salida del toldo",
+        subir: "Sacar",
+        bajar: "Recoger",
+        calibrar: "Calibrar el toldo",
+        sin_posicion: "sácalo o recógelo del todo una vez",
+        abierta: "fuera",
+        tocando: "recogido",
+        paso_de: (n) => `Paso ${n} de 3`,
+        lo_marca_sensor: "El sensor de recogido lo marca solo.",
+        resumen: (l, s, b) => `Salir ${s} · recoger ${b}`,
+        pasos: {
+          bajar: [
+            "Ponte donde veas el toldo. Primero hay que recogerlo del todo.",
+            "Recoger del todo",
+          ],
+          cerrar_1: ["Espera a que esté recogido del todo y el motor parado.", "Ya está recogido"],
+          subir: ["Ahora va a salir hasta el final.", "Empezar a sacarlo"],
+          arriba: ["Pulsa en cuanto el motor se pare fuera del todo.", "¡Ya está fuera!"],
+          bajar_2: ["Ahora se va a recoger.", "Empezar a recoger"],
+          tocar: ["Pulsa en cuanto esté recogido del todo y el motor se pare.", "¡Ya está recogido!"],
+          fin: ["Terminado. Al guardar, el toldo se recoge del todo.", "Guardar"],
+        },
+        errores: {
+          ajena: "Alguien ha movido el toldo desde otro sitio. Repite la calibración.",
+          recorrido: "El recorrido medido es demasiado corto o demasiado largo. Repite.",
+          distintos: "La salida y la recogida salen muy distintas. Alguna pulsación llegó tarde: repite.",
+          caducado: "Ha pasado demasiado tiempo en un paso. Repite la calibración.",
+        },
+      },
     },
     en: {
       pc: (n) => `${n}%`,
@@ -168,6 +211,11 @@
         "abajo con rendijas": "down, slats open",
         "abierta del todo": "fully open",
         parada: "stopped",
+        saliendo: "extending",
+        "recogiéndose": "retracting",
+        recogido: "retracted",
+        "fuera del todo": "fully extended",
+        parado: "stopped",
       },
       paso_de: (n) => `Step ${n} of 7`,
       lo_marca_sensor: "The bottom sensor marks it by itself.",
@@ -236,6 +284,37 @@
         distintos: "The up and down times are very different. One press came late: repeat.",
         lamas: "The slat times going up and down don't match. Repeat without rushing.",
       },
+      toldo: {
+        dibujo: "Drawing of the awning",
+        altura: "Awning extension",
+        subir: "Extend",
+        bajar: "Retract",
+        calibrar: "Calibrate the awning",
+        sin_posicion: "extend or retract it fully once",
+        abierta: "extended",
+        tocando: "retracted",
+        paso_de: (n) => `Step ${n} of 3`,
+        lo_marca_sensor: "The retracted sensor marks it by itself.",
+        resumen: (l, s, b) => `Extend ${s} · retract ${b}`,
+        pasos: {
+          bajar: [
+            "Stand where you can see the awning. First it has to be fully retracted.",
+            "Retract fully",
+          ],
+          cerrar_1: ["Wait until it is fully retracted and the motor has stopped.", "It's retracted"],
+          subir: ["Now it will extend all the way.", "Start extending"],
+          arriba: ["Press as soon as the motor stops, fully extended.", "It's out!"],
+          bajar_2: ["Now it will retract.", "Start retracting"],
+          tocar: ["Press as soon as it is fully retracted and the motor stops.", "It's retracted!"],
+          fin: ["Done. When you save, the awning retracts fully.", "Save"],
+        },
+        errores: {
+          ajena: "Someone moved the awning from somewhere else. Repeat the calibration.",
+          recorrido: "The measured travel is too short or too long. Repeat.",
+          distintos: "The extend and retract times are very different. One press came late: repeat.",
+          caducado: "One step took too long. Repeat the calibration.",
+        },
+      },
     },
   };
 
@@ -286,7 +365,7 @@
 
     _crear() {
       const raiz = this.shadowRoot || this.attachShadow({ mode: "open" });
-      this._dibujado = this._pasoPintado = this._t = undefined;
+      this._dibujado = this._pasoPintado = this._t = this._base = undefined;
       raiz.innerHTML = `
         <style>
           [hidden] { display: none !important; }
@@ -328,18 +407,36 @@
           .marco { fill: #85b7eb; stroke: #888780; stroke-width: 4; }
           .cajon, .punto { fill: #888780; }
           .punto.si { fill: #639922; }
+          .botones.tres { grid-template-columns: repeat(3, 1fr); }
+          .pared { fill: #d3d1c7; stroke: #888780; stroke-width: 0.7; }
+          .hueco { fill: #85b7eb; }
+          .suelo { stroke: #888780; stroke-width: 2; }
+          .brazo { stroke: #888780; stroke-width: 3; stroke-linecap: round; }
+          .lona { stroke: #d85a30; stroke-width: 7; stroke-linecap: round; }
+          .faldon { fill: #d85a30; }
         </style>
         <ha-card>
           <div class="cab"><span class="nombre"></span><span class="fase"></span></div>
           <div class="normal">
             <div class="cuerpo">
               <svg viewBox="0 0 190 200" role="img">
-                <rect class="marco" x="10" y="20" width="150" height="170"></rect>
-                <line x1="85" y1="20" x2="85" y2="190" stroke="#f1efe8" stroke-width="4"></line>
-                <g id="lamas"></g>
-                <rect class="cajon" x="5" y="8" width="160" height="14" rx="3"></rect>
+                <g class="persiana">
+                  <rect class="marco" x="10" y="20" width="150" height="170"></rect>
+                  <line x1="85" y1="20" x2="85" y2="190" stroke="#f1efe8" stroke-width="4"></line>
+                  <g id="lamas"></g>
+                  <rect class="cajon" x="5" y="8" width="160" height="14" rx="3"></rect>
+                  <circle class="punto" id="medio" cx="176" cy="105" r="5"></circle>
+                </g>
+                <g class="toldo" style="display:none">
+                  <rect class="pared" x="4" y="10" width="12" height="185"></rect>
+                  <rect class="hueco" x="16" y="95" width="10" height="100"></rect>
+                  <line class="suelo" x1="16" y1="194" x2="186" y2="194"></line>
+                  <line id="brazo" class="brazo" x1="18" y1="80" x2="18" y2="36"></line>
+                  <line id="lona" class="lona" x1="18" y1="36" x2="18" y2="36"></line>
+                  <rect id="faldon" class="faldon" x="14" y="34" width="8" height="20" rx="1"></rect>
+                  <rect class="cajon" x="12" y="26" width="16" height="16" rx="3"></rect>
+                </g>
                 <circle class="punto" id="abajo" cx="176" cy="186" r="5"></circle>
-                <circle class="punto" id="medio" cx="176" cy="105" r="5"></circle>
               </svg>
               <div><div class="pc"></div><div class="pie"></div></div>
             </div>
@@ -353,7 +450,7 @@
               <button data-p="75"></button>
               <button data-p="100"></button>
             </div>
-            <div class="botones">
+            <div class="botones mueve">
               <button data-s="open_cover" data-t="subir"></button>
               <button data-s="stop_cover" data-t="parar"></button>
               <button data-s="close_cover" data-t="bajar"></button>
@@ -390,12 +487,21 @@
     }
 
     // Textos fijos: al crearla y si el usuario cambia de idioma.
-    _traducir() {
+    _traducir(toldo) {
       const h = this._hass;
-      const t = TEXTOS[idioma((h.locale && h.locale.language) || h.language)];
-      if (t === this._t) return;
+      const base = TEXTOS[idioma((h.locale && h.locale.language) || h.language)];
+      if (base === this._base && toldo === this._toldo) return;
+      this._base = base;
+      this._toldo = toldo;
+      const t = toldo
+        ? { ...base, ...base.toldo, errores: { ...base.errores, ...base.toldo.errores } }
+        : base;
       this._t = t;
-      this._pasoPintado = undefined;
+      this._pasoPintado = this._dibujado = undefined;
+      this._r.querySelector(".persiana").style.display = toldo ? "none" : "";
+      this._r.querySelector(".toldo").style.display = toldo ? "" : "none";
+      this._r.querySelector(".rendijas").hidden = toldo;
+      this._r.querySelector(".mueve").classList.toggle("tres", toldo);
       this._r.querySelector("svg").setAttribute("aria-label", t.dibujo);
       this._r.querySelector(".mando input").setAttribute("aria-label", t.altura);
       this._r.querySelectorAll("[data-p]").forEach((b) => {
@@ -480,11 +586,11 @@
 
     _pintar() {
       if (!this._r || !this._hass) return;
-      this._traducir();
-      const t = this._t;
-      const $ = (s) => this._r.querySelector(s);
       const e = this._hass.states[this._config.entity];
       const a = e ? e.attributes : {};
+      this._traducir(a.tipo === "toldo");
+      const t = this._t;
+      const $ = (s) => this._r.querySelector(s);
       const hay = Boolean(e) && e.state !== "unavailable";
       $(".nombre").textContent =
         this._config.name || a.friendly_name || this._config.entity;
@@ -533,18 +639,25 @@
       const s = a.sensor_abajo && this._hass.states[a.sensor_abajo];
       const punto = $("#abajo");
       punto.style.display = a.sensor_abajo ? "" : "none";
+      // En el toldo, junto al cajon: verde es recogido.
+      punto.setAttribute("cx", this._toldo ? 40 : 176);
+      punto.setAttribute("cy", this._toldo ? 22 : 186);
       punto.classList.toggle("si", Boolean(s && s.state === "off"));
 
       // Sensor del medio: solo se dibuja, verde cuando detecta la persiana.
       const sm = this._config.sensor_medio && this._hass.states[this._config.sensor_medio];
       const medio = $("#medio");
-      medio.style.display = this._config.sensor_medio ? "" : "none";
+      medio.style.display = this._config.sensor_medio && !this._toldo ? "" : "none";
       medio.setAttribute("cy", 189 - 1.68 * (this._config.altura_medio ?? 50));
       medio.classList.toggle("si", Boolean(sm && sm.state === "off"));
     }
 
     // Alto visible y hueco entre lamas (solo se juntan al final).
     _dibujar(z) {
+      if (this._toldo) {
+        this._dibujarToldo(z);
+        return;
+      }
       const alto = z === undefined ? 0 : 168 * (1 - Math.max(z, 0));
       const hueco = z !== undefined && z < 0 ? 2.5 * (z + 1) : 2.5;
       const clave = `${alto.toFixed(1)}|${hueco.toFixed(1)}`;
@@ -564,6 +677,23 @@
       }
     }
 
+    // Toldo visto de lado: sale de la pared con una caida suave.
+    _dibujarToldo(z) {
+      const e = z === undefined ? 0 : Math.min(Math.max(z, 0), 1);
+      const clave = e.toFixed(3);
+      if (clave === this._dibujado) return;
+      this._dibujado = clave;
+      const x = 20 + 150 * e;
+      const y = 34 + 40 * e;
+      const $ = (s) => this._r.querySelector(s);
+      $("#lona").setAttribute("x2", x.toFixed(1));
+      $("#lona").setAttribute("y2", y.toFixed(1));
+      $("#brazo").setAttribute("x2", x.toFixed(1));
+      $("#brazo").setAttribute("y2", y.toFixed(1));
+      $("#faldon").setAttribute("x", (x - 4).toFixed(1));
+      $("#faldon").setAttribute("y", (y - 2).toFixed(1));
+    }
+
     _pintarCalibracion(cal) {
       // Solo se rehace al cambiar algo, para no borrar lo que se esta escribiendo.
       const clave = JSON.stringify(cal);
@@ -571,7 +701,7 @@
       this._pasoPintado = clave;
       this._avisar("");
       const t = this._t;
-      const p = PASOS[cal.paso] || {};
+      const p = (this._toldo ? PASOS_TOLDO : PASOS)[cal.paso] || {};
       const [texto, textoBoton] = t.pasos[cal.paso] || [];
       const c = this._r.querySelector(".cal");
       c.replaceChildren();
