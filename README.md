@@ -1,4 +1,4 @@
-# Persiana por tiempo — time-based position for Tuya shutters
+# Cover Time Percentage — time-based position for Tuya shutters
 
 [Leer en español](README.es.md)
 
@@ -30,7 +30,7 @@ There are good time-based cover integrations already, such as [ha-cover-time-bas
 
 ## Install
 
-**With HACS (custom repository):** HACS → three dots → *Custom repositories* → add `https://github.com/semoja-ha/persiana-tiempo` as *Integration* → install **Persiana por tiempo** → restart Home Assistant.
+**With HACS (custom repository):** HACS → three dots → *Custom repositories* → add `https://github.com/semoja-ha/cover-time-percentage` as *Integration* → install **Persiana por tiempo** → restart Home Assistant.
 
 **By hand:** copy `custom_components/persiana_tiempo` into `/config/custom_components/` and restart Home Assistant.
 
