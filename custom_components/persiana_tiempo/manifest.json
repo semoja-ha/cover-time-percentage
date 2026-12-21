@@ -5,10 +5,10 @@
   "codeowners": ["@semoja-ha"],
   "config_flow": true,
   "dependencies": ["frontend", "http"],
-  "documentation": "https://github.com/semoja-ha/persiana-tiempo",
+  "documentation": "https://github.com/semoja-ha/cover-time-percentage",
   "integration_type": "helper",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/semoja-ha/persiana-tiempo/issues",
+  "issue_tracker": "https://github.com/semoja-ha/cover-time-percentage/issues",
   "requirements": [],
   "version": "0.1.3"
 }
