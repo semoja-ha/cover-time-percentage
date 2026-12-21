@@ -1,14 +1,14 @@
-# Cover Time Percentage — porcentaje por tiempo para persianas Tuya
+# Cover Time Percentage — porcentaje por tiempo para persianas Tuya y toldos por radio (RF)
 
 [Read in English](README.md)
 
-Da porcentaje (0–100 %) a las persianas con interruptor **Tuya / Smart Life** que solo saben subir, bajar y parar. Calcula la altura por tiempo, puede usar un sensor de puerta abajo y trae su propia tarjeta con calibración guiada.
+Da porcentaje (0–100 %) a las persianas con interruptor **Tuya / Smart Life** y a los **toldos por radio (RF)**, por ejemplo con un mando Broadlink, que solo saben subir, bajar y parar. Calcula la posición por tiempo, puede usar un sensor de puerta abajo (o en la posición de recogido del toldo) y trae su propia tarjeta con calibración guiada.
 
 ![La tarjeta con persianas al 25 % y al 50 %, y un paso de la calibración guiada](https://raw.githubusercontent.com/semoja-ha/cover-time-percentage/main/images/card_es.png)
 
 *Izquierda y centro: la tarjeta con una persiana al 25 % y otra al 50 %. La barra y los botones de 25/50/75/100 % la llevan a esa posición; Subir, Parar, Bajar y Rendijas (lamas entreabiertas) funcionan como siempre. Derecha: un paso de la calibración guiada.*
 
-> **Estado: versión 0.1.3.** Funciona desde diciembre de 2026 en cinco persianas reales de una casa, todas con el mismo tipo de interruptor Tuya. Medidas con metro: dentro de ±2 puntos, subiendo y bajando. Otros interruptores de Tuya pueden avisar de otra forma: se agradecen las pruebas.
+> **Estado: versión 0.2.0.** Funciona desde diciembre de 2026 en cinco persianas reales de una casa, todas con el mismo tipo de interruptor Tuya. Medidas con metro: dentro de ±2 puntos, subiendo y bajando. Otros interruptores de Tuya pueden avisar de otra forma: se agradecen las pruebas. **Los toldos por radio son nuevos en la 0.2.0**: funcionan desde el 21 de diciembre de 2026 en dos toldos con un Broadlink RM4 pro, cada uno con sensor de recogido; las primeras comprobaciones dan unos ±4 puntos.
 
 ## Qué la hace distinta
 
@@ -20,10 +20,23 @@ Da porcentaje (0–100 %) a las persianas con interruptor **Tuya / Smart Life** 
 - **Calibración guiada desde la tarjeta:** unos 5 minutos con el móvil y un metro.
 - **Tarjeta propia:** dibujo de la persiana con lamas, botones de porcentaje y puntos de sensores. No hay que añadir recursos. Sale en español o en inglés, según el idioma de cada usuario.
 
+### Toldos y otras persianas por radio (RF)
+
+![La tarjeta del toldo al 60 % y recogido, y un paso de su calibración](https://raw.githubusercontent.com/semoja-ha/cover-time-percentage/main/images/toldo_es.png)
+
+*Izquierda y centro: un toldo al 60 % y otro recogido (el punto verde es el sensor de recogido). Sacar, Parar y Recoger en lugar de Subir, Parar, Bajar y Rendijas. Derecha: el paso 2 de su calibración en tres pasos.*
+
+Desde la 0.2.0 también funciona sobre **cualquier otra persiana**, por ejemplo una [persiana de plantilla](https://www.home-assistant.io/integrations/template/) cuyas acciones de abrir, cerrar y parar lanzan scripts que mandan los códigos de radio con un Broadlink. Nadie confirma esos movimientos, así que:
+
+- **Da por hecha cada orden** desde que se manda, también las que las automatizaciones mandan directamente a esa persiana.
+- **Nunca manda "parar" a un motor que puede estar quieto**, ni en los topes: en algunos motores de radio, parar estando quieto lo lleva a una posición guardada.
+- **Con sensor de recogido nota las órdenes de radio perdidas:** si al sacarlo el sensor no se suelta, o al recogerlo no llega a él, repite la orden una vez.
+- **Tipo toldo:** sin lamas ni botón de rendijas; la tarjeta pone Sacar, Parar y Recoger y dibuja el toldo de lado. La calibración tiene tres pasos y, con sensor, mide también lo que se mueve el toldo antes de soltarse el sensor.
+
 ## Qué hace falta
 
 - Home Assistant **2026.12** o posterior (probada en la 2026.12.2).
-- La integración oficial **Tuya**, con la persiana ya añadida.
+- Para persianas: la integración oficial **Tuya**, con la persiana ya añadida. Para toldos por radio: una persiana que mande las órdenes, como una de plantilla que lance tus scripts del Broadlink.
 - Un motor con **topes propios**: que se pare solo arriba y abajo.
 - En Smart Life, el **tiempo del interruptor 2 o 3 s mayor** que el recorrido completo, con las lamas. Si corta antes, no llega arriba.
 - Opcional, un **sensor de puerta abajo**: el imán en la barra de abajo de la persiana y el sensor en el marco o la guía, a menos de 1-1,5 cm cuando está cerrada. Que cambie justo cuando la barra toca abajo.
@@ -39,7 +52,7 @@ Da porcentaje (0–100 %) a las persianas con interruptor **Tuya / Smart Life** 
 Después:
 
 1. **Ajustes → Dispositivos y servicios → Añadir integración → Persiana por tiempo.**
-2. Ponle un nombre distinto del de Smart Life, elige la persiana de Tuya y, si lo hay, el sensor de abajo.
+2. Ponle un nombre distinto del original, elige **Persiana** o **Toldo**, la persiana que manda las órdenes (la de Tuya, o la de plantilla del toldo) y, si lo hay, el sensor de abajo o de recogido.
 3. Recarga la página y añade la tarjeta **Persiana por tiempo** a tu panel.
 
 Para otra persiana, repite desde el paso 1, sin reiniciar.
@@ -70,6 +83,8 @@ Ponte delante de la persiana con el móvil y un metro, y pulsa **Calibrar la per
 
 Con sensor de abajo, los pasos 2 y 4 se marcan solos. **Parar y cancelar** la detiene en cualquier momento y conserva la calibración anterior.
 
+**Un toldo** tiene tres pasos: recogerlo del todo, sacarlo del todo (pulsas cuando el motor se para) y recogerlo otra vez (pulsas cuando queda recogido; con sensor de recogido se marca solo). Por radio no hay paso de la pared.
+
 ## Comprobar con un metro
 
 Con la persiana cerrada, pide 25, 50, 75 y 100 % y mide cada vez. Luego pide 50 % desde arriba para comprobar la bajada. Hasta ±2 puntos es normal. Si el error crece cuanto más sube, la subida está medida larga: acórtala en **Configurar**.
@@ -99,10 +114,11 @@ Si Alexa está conectada a Home Assistant, di "Alexa, descubre mis dispositivos"
 
 ## Pruebas
 
-`pruebas/` tiene un simulador con 47 comprobaciones que ejecuta el código real en el navegador con Pyodide. En Windows, ejecuta `pruebas/servidor.ps1` y abre `http://localhost:8768`. Necesita internet para cargar Pyodide.
+`pruebas/` tiene un simulador con 64 comprobaciones (persianas con Tuya, y toldos y persianas por radio, con órdenes perdidas) que ejecuta el código real en el navegador con Pyodide. En Windows, ejecuta `pruebas/servidor.ps1` y abre `http://localhost:8768`. Necesita internet para cargar Pyodide.
 
 ## Cambios
 
+- **0.2.0:** toldos y cualquier persiana por radio (RF), sin confirmación: tipo toldo, calibración en tres pasos, órdenes de radio perdidas repetidas con sensor de recogido, y tarjeta con Sacar / Recoger y dibujo de toldo.
 - **0.1.3:** tarjeta, calibración y mensajes de error también en inglés.
 - **0.1.2:** el retraso de la pared viene por defecto en 0,16 s en lugar de 2,3 s.
 - **0.1.1:** las órdenes de Home Assistant ya no se tratan como si vinieran de la pared.

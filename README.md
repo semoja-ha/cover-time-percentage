@@ -1,14 +1,14 @@
-# Cover Time Percentage — time-based position for Tuya shutters
+# Cover Time Percentage — time-based position for Tuya shutters and RF awnings
 
 [Leer en español](README.es.md)
 
-A Home Assistant custom integration that gives a **position (0–100 %)** to roller shutters driven by **Tuya / Smart Life curtain switches** that only know *open*, *close* and *stop*. It measures time, optionally uses a door sensor at the bottom, and ships with its own dashboard card with guided calibration.
+A Home Assistant custom integration that gives a **position (0–100 %)** to roller shutters driven by **Tuya / Smart Life curtain switches** and to **awnings controlled by radio (RF)**, for example through a Broadlink remote, that only know *open*, *close* and *stop*. It measures time, optionally uses a door sensor at the bottom (or at the retracted position of an awning), and ships with its own dashboard card with guided calibration.
 
 ![The card with shutters at 25 % and 50 %, and a step of the guided calibration](https://raw.githubusercontent.com/semoja-ha/cover-time-percentage/main/images/card_en.png)
 
 *Left and middle: the card with a shutter at 25 % and another at 50 %. The slider and the 25/50/75/100 % buttons send it to a position; Up, Stop, Down and Vent (slats just open) work as usual. Right: one step of the guided calibration.*
 
-> **Status: 0.1.3, early.** In daily use since December 2026 on five real shutters in one house, all with the same kind of Tuya switch. Measured with a tape: within ±2 points going up and down. Other Tuya switches may report differently. Feedback is welcome.
+> **Status: 0.2.0, early.** In daily use since December 2026 on five real shutters in one house, all with the same kind of Tuya switch. Measured with a tape: within ±2 points going up and down. Other Tuya switches may report differently. **Awnings by radio are new in 0.2.0**: in use since 21 December 2026 on two awnings driven by a Broadlink RM4 pro, each with a retracted sensor; first checks give about ±4 points. Feedback is welcome.
 >
 > **In English and Spanish.** Each user sees their own Home Assistant language; any language other than Spanish gets English.
 
@@ -24,10 +24,23 @@ There are good time-based cover integrations already, such as [ha-cover-time-bas
 - **Guided calibration from the card:** about 5 minutes with a phone and a tape measure.
 - **Its own card:** a drawing of the shutter with its slats, percentage buttons, and optional dots for extra sensors. No resources to add by hand.
 
+### Awnings and other covers by radio (RF)
+
+![The awning card at 60 % and retracted, and a step of its calibration](https://raw.githubusercontent.com/semoja-ha/cover-time-percentage/main/images/toldo_en.png)
+
+*Left and middle: an awning at 60 % and another one retracted (the green dot is the retracted sensor). Extend, Stop and Retract instead of Up, Stop, Down and Vent. Right: step 2 of its three-step calibration.*
+
+Since 0.2.0 it also works on top of **any other cover**, for example a [template cover](https://www.home-assistant.io/integrations/template/) whose open / close / stop actions run scripts that send RF codes through a Broadlink. Nobody confirms those movements, so:
+
+- **It trusts each order** from the moment it is sent, including orders that automations send straight to that cover.
+- **It never sends "stop" to a motor that may be standing still**, nor at the end stops: on some RF motors, stop while idle moves to a stored position.
+- **With a retracted sensor it notices lost RF orders:** if the sensor doesn't release after "extend", or the awning hasn't reached it after "retract", the order is sent once more.
+- **Awning type:** no slats or vent button; the card shows Extend / Stop / Retract and a side view of the awning. Calibration takes three steps. With a sensor it also measures how long the awning moves before the sensor releases.
+
 ## Requirements
 
 - Home Assistant **2026.12** or later (tested on 2026.12.2).
-- The official **Tuya** integration, with the shutter already added.
+- For shutters: the official **Tuya** integration, with the shutter already added. For RF awnings: a cover that sends the orders, such as a template cover running your Broadlink scripts.
 - A motor with **its own end stops** (it stops by itself at the top and bottom).
 - In the Smart Life app, set the **switch run time 2–3 s longer** than a full travel including the slats. If it cuts earlier, the shutter won't reach the top.
 - Optional: a **door sensor** at the bottom. Magnet on the bottom bar of the shutter, sensor on the frame or guide, less than 1–1.5 cm apart when closed. It should change exactly when the bar touches the sill.
@@ -43,7 +56,7 @@ There are good time-based cover integrations already, such as [ha-cover-time-bas
 Then:
 
 1. **Settings → Devices & services → Add integration → Time-based shutter.**
-2. Give it a name (different from the one in Smart Life), pick the Tuya shutter and, if you have one, the bottom sensor.
+2. Give it a name (different from the original one), choose **Roller shutter** or **Awning**, pick the cover that sends the orders (the Tuya shutter, or the template cover of the awning) and, if you have one, the bottom or retracted sensor.
 3. Reload the page and add the **Time-based shutter** card to your dashboard.
 
 Add more shutters by repeating from step 1; no restart needed.
@@ -74,6 +87,8 @@ Stand in front of the shutter with your phone and a tape measure and press **Cal
 
 With a bottom sensor, steps 2 and 4 are marked automatically. **Stop and cancel** stops at any time and keeps the previous calibration.
 
+**An awning** has three steps: retract it fully, extend it fully (press when the motor stops), and retract it again (press when it is fully in; a retracted sensor marks it by itself). By radio there is no wall-delay step.
+
 ## Check with a tape
 
 From fully closed, ask for 25, 50, 75 and 100 %, measuring each time; then 50 % from the top to check the way down. Up to ±2 points is normal. If the error grows the higher it goes, the up time is too long: shorten it in **Configure**.
@@ -86,10 +101,11 @@ From fully closed, ask for 25, 50, 75 and 100 %, measuring each time; then 50 % 
 
 ## Tests
 
-`pruebas/` holds a simulator with 47 checks that runs the real code in the browser with Pyodide. On Windows, run `pruebas/servidor.ps1` and open `http://localhost:8768`. It needs internet to load Pyodide.
+`pruebas/` holds a simulator with 64 checks (shutters with Tuya, plus awnings and shutters by radio, with lost orders) that runs the real code in the browser with Pyodide. On Windows, run `pruebas/servidor.ps1` and open `http://localhost:8768`. It needs internet to load Pyodide.
 
 ## Changelog
 
+- **0.2.0:** awnings and any cover by radio (RF), without confirmation: awning type, three-step calibration, lost RF orders repeated with a retracted sensor, Extend / Retract card with an awning drawing.
 - **0.1.3:** card, calibration and error messages in English too.
 - **0.1.2:** default wall delay 0.16 s instead of 2.3 s.
 - **0.1.1:** orders from Home Assistant are no longer treated as wall presses.
