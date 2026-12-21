@@ -4,6 +4,10 @@
 
 Da porcentaje (0–100 %) a las persianas con interruptor **Tuya / Smart Life** que solo saben subir, bajar y parar. Calcula la altura por tiempo, puede usar un sensor de puerta abajo y trae su propia tarjeta con calibración guiada.
 
+![La tarjeta con persianas al 25 % y al 50 %, y un paso de la calibración guiada](images/card_es.png)
+
+*Izquierda y centro: la tarjeta con una persiana al 25 % y otra al 50 %. La barra y los botones de 25/50/75/100 % la llevan a esa posición; Subir, Parar, Bajar y Rendijas (lamas entreabiertas) funcionan como siempre. Derecha: un paso de la calibración guiada.*
+
 > **Estado: versión 0.1.3.** Funciona desde diciembre de 2026 en cinco persianas reales de una casa, todas con el mismo tipo de interruptor Tuya. Medidas con metro: dentro de ±2 puntos, subiendo y bajando. Otros interruptores de Tuya pueden avisar de otra forma: se agradecen las pruebas.
 
 ## Qué la hace distinta
